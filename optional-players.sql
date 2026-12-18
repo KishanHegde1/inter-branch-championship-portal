@@ -1,4 +1,5 @@
 begin;
+alter table public.events add column if not exists event_end_date date check (event_end_date >= event_date);
 create or replace function public.portal_results(eid uuid, places jsonb, roster jsonb)
 returns void language plpgsql security invoker set search_path=public as $results$
 declare b record; p jsonb; rid uuid; pid uuid; i int:=0;
