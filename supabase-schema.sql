@@ -56,7 +56,6 @@ begin
      insert into players(name,gender,branch_id) values(p->>'name',p->>'gender',b.id) returning id into pid;
      insert into result_players(result_id,player_id) values(rid,pid);
    end loop;
-   if not exists(select from result_players where result_id=rid) then raise exception 'Missing player'; end if;
  end loop;
  if i=0 then raise exception 'Missing placement'; end if;
  update events set status='Completed' where id=eid;

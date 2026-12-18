@@ -66,3 +66,11 @@ assert.match(root.innerHTML,/Student dashboard/)
 run("applySession('SIGNED_OUT',null)")
 assert.match(root.innerHTML,/id="login"/)
 assert.doesNotMatch(root.innerHTML,/Combined leaderboard/)
+
+run("admin=true;state.events[1].type='Individual'")
+assert.doesNotMatch(run("modal('result','2')"),/name="players" required/)
+for(const players of ['', 'A | AIML | Men']){
+  handlers.submit({preventDefault(){},target:{id:'resultForm',dataset:{eventId:'2'},p1:'AIML',p2:'ECE',players}})
+  assert.equal(run('calls.at(-1).places.join()'),'AIML,ECE')
+  assert.equal(run('calls.at(-1).roster.length'),players?1:0)
+}
