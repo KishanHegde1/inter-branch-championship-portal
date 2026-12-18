@@ -8,7 +8,11 @@ const context=vm.createContext({structuredClone,setTimeout:()=>{},supabase:null,
     addEventListener:(name,fn)=>handlers[name]=fn}})
 const run=src=>vm.runInContext(src,context)
 run(readFileSync('app.js','utf8').split('\n').slice(4).join('\n'))
+assert.match(root.innerHTML,/id="login"/)
+assert.doesNotMatch(root.innerHTML,/Combined leaderboard/)
+run('guest=true;render()')
 assert.ok(removed.length)
+assert.match(root.innerHTML,/Public dashboard/)
 run("ready=true;state.events=[{id:'1'},{id:'2',gender:'Men',type:'Team'}];let calls=[];write=fn=>{if(admin)fn()};supabase={rpc:(name,args)=>calls.push(args)}")
 function submit(branch){
   handlers.submit({preventDefault(){},target:{id:'resultForm',dataset:{eventId:'2'},p1:branch,players:'A | '+branch+' | Men\nB | '+branch+' | Men'}})
@@ -30,11 +34,10 @@ run('state.results.shift()')
 assert.equal(run("totals().find(x=>x.branch==='MBA').points"),0)
 
 const button={},message={}
-let closed=false
+
 context.form={
   elements:{email:{value:'admin@example.org',validity:{valid:true}},password:{value:'test'}},
   querySelector:q=>q==='[type=submit]'?button:message,
-  closest:()=>({remove(){closed=true}})
 }
 run("supabase.auth={signInWithPassword:async()=>({error:{code:'invalid_credentials'}})}")
 await run('signIn(form)')
@@ -47,18 +50,19 @@ run(`toast=()=>{};
     return {data:{user}}
   }`)
 await run('signIn(form)')
-assert.equal(closed,true)
+assert.doesNotMatch(root.innerHTML,/id="login"/)
 assert.equal(message.textContent,'')
 assert.match(root.innerHTML,/Student dashboard.*View results/)
 assert.equal(run('admin'),false)
-closed=false
+
 run("user.app_metadata.role='admin'")
 await run('signIn(form)')
-assert.equal(closed,true)
+assert.doesNotMatch(root.innerHTML,/id="login"/)
 assert.match(root.innerHTML,/Admin dashboard.*Manage events/)
 assert.equal(run('admin'),true)
 run("page='settings';user.app_metadata={};applySession('TOKEN_REFRESHED',{user})")
 assert.equal(run('admin'),false)
 assert.match(root.innerHTML,/Student dashboard/)
 run("applySession('SIGNED_OUT',null)")
-assert.match(root.innerHTML,/Public dashboard.*Sign in/)
+assert.match(root.innerHTML,/id="login"/)
+assert.doesNotMatch(root.innerHTML,/Combined leaderboard/)
