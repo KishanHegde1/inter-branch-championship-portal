@@ -40,7 +40,7 @@ RETURNING email, raw_app_meta_data->>'role' AS role;
 
 Sign out and back in after changing roles. The portal checks `app_metadata.role`. Only `admin` gets management controls. Other signed-in users get the read-only student dashboard.
 
-**Data visibility:** The website requires sign-in, but the supplied database policies allow anonymous reads of championship data, including player records. Review those policies before storing private student information. Database writes require the admin role.
+**Data visibility:** Choose **Continue as Guest** for a read-only dashboard without credentials or **Continue as Admin** to sign in. The supplied database policies allow anonymous reads of championship data, including player records. Review those policies before storing private student information. Database writes require the admin role.
 
 ### Start the portal
 

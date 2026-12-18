@@ -121,3 +121,4 @@
 .score-group legend{font-size:18px;font-weight:750;padding:0 6px}
 .score-group label{margin:0}
 #settingsForm summary{cursor:pointer;padding:12px 0;font-weight:600}
+#login #guest,#login #backLogin{width:100%;margin-top:12px}section#login{text-align:center}section#login h2{margin:12px 0 22px}section#login p{margin-bottom:0}

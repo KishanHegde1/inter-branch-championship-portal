@@ -27,13 +27,13 @@ function nav(){
     `<button class="${page===id?'active':''}" data-page="${id}" ${page===id?'aria-current="page"':''}>${icon(path)}${label}</button>`);
   return `<nav class="nav" aria-label="Main navigation">${buttons.join("")}</nav>`;
 }
-let accountId=null, checkingSession=Boolean(supabase);
+let accountId=null, guest=false, checkingSession=Boolean(supabase);
 function collegeLogo(){
   return '<div class="college-seal"><img src="/smvitm.jpg" width="554" height="554" alt="SMVITM"></div>';
 }
-function layout(content){return `<div class="shell">${nav()}<main class="main">${collegeLogo()}<header class="top"><div><div class="eyebrow">${admin?"Admin dashboard":"Student dashboard · Read only"} · ${state.settings.college} · Season ${state.settings.season}</div><h1 class="h1">${pageTitle()}</h1></div><div class="actions"><button class="btn" id="projector">FULL SCREEN DISPLAY</button><button class="btn primary" id="admin">${accountId?'Sign out':'Sign in'}</button></div></header>${ready?'':'<p role="status">'+statusText+'</p>'}${content}</main></div>`}function pageTitle(){return ({dashboard:'WHO IS LEADING THE CHAMPIONSHIP RIGHT NOW?',events:admin?'Event Management':'Events',results:'Sports-wise Results',race:'Championship Race',champions:'Overall Champions',branches:'Branch Statistics',activity:'Activity Log',announcements:'Announcements',settings:'Point Distribution'})[page]}
+function layout(content){return `<div class="shell">${nav()}<main class="main">${collegeLogo()}<header class="top"><div><div class="eyebrow">${admin?"Admin dashboard":guest?"Guest dashboard · Read only":"Student dashboard · Read only"} · ${state.settings.college} · Season ${state.settings.season}</div><h1 class="h1">${pageTitle()}</h1></div><div class="actions"><button class="btn" id="projector">FULL SCREEN DISPLAY</button><button class="btn primary" id="admin">${guest?'Exit guest mode':'Sign out'}</button></div></header>${ready?'':'<p role="status">'+statusText+'</p>'}${content}</main></div>`}function pageTitle(){return ({dashboard:'WHO IS LEADING THE CHAMPIONSHIP RIGHT NOW?',events:admin?'Event Management':'Events',results:'Sports-wise Results',race:'Championship Race',champions:'Overall Champions',branches:'Branch Statistics',activity:'Activity Log',announcements:'Announcements',settings:'Point Distribution'})[page]}
 function dashboardActions(){
-  if(!accountId)return '';
+  if(!accountId&&!guest)return '';
   const links=admin?[['events','Manage events & results'],['announcements','Announcements'],['settings','Point Distribution']]:[['events','View events'],['results','View results'],['branches','Branch statistics']];
   return '<div class="actions" style="margin-bottom:16px">'+links.map(([target,label])=>'<button class="btn" data-page="'+target+'">'+label+'</button>').join('')+'</div>';
 }
@@ -82,12 +82,33 @@ function render(){
     el('#app').innerHTML='<main class="login-page" role="status">' + collegeLogo() + 'Checking your session…</main>';
     return;
   }
-  if(!accountId)return showLogin();
+  if(!accountId&&!guest)return showLogin();
   let content=page==='dashboard'?dashboard():page==='events'?events():page==='results'?results():page==='race'?race():page==='champions'?champions():page==='branches'?branches():page==='activity'?activity():page==='announcements'?announcements():settings();el('#app').innerHTML=layout(content);
 if(!admin||!ready)document.querySelectorAll('[data-page="settings"],#addEvent,#chooseEvent,[data-result],[data-delete-event],#addAnnouncement').forEach(x=>x.remove());
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render();window.scrollTo(0,0)});bind()}function bind(){el('#retryEvents')?.addEventListener('click',refresh);el('#projector')?.addEventListener('click',()=>{el('#app').insertAdjacentHTML('beforeend',`<div class="projector"><button class="btn close" data-close>Close</button>${collegeLogo()}<div class="eyebrow" style="text-align:center">${state.settings.college} · ${state.settings.season}</div><h1>WHO IS LEADING THE CHAMPIONSHIP RIGHT NOW?</h1>${leaderboard(totals())}<p class="muted" style="text-align:center">Last updated ${new Date().toLocaleString()}</p></div>`)});el('#addEvent')?.addEventListener('click',()=>{el('#app').insertAdjacentHTML('beforeend',modal('event'))});el('#chooseEvent')?.addEventListener('click',()=>{page='events';render();if(!state.events.length)el('#addEvent').click()});document.querySelectorAll('[data-delete-event]').forEach(b=>b.onclick=()=>{if(confirm('Delete '+b.closest('article').querySelector('h2').textContent+' and all its results? This cannot be undone.')){write(()=>supabase.from('events').delete().eq('id',b.dataset.deleteEvent).select().single())}});el('#sportFilter')?.addEventListener('change',e=>{filters.sport=escapeText(e.target.value);render()});el('#genderFilter')?.addEventListener('change',e=>{filters.gender=e.target.value;render()});el('#settingsForm')?.addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);const settings={...state.settings,college:f.get('college'),title:f.get('title'),season:f.get('season'),points:readScale(f,'p'),athleticsPoints:readScale(f,'a')};write(()=>supabase.from('seasons').update({name:settings.season,settings}).eq('id',state.season).select().single())});el('#csv')?.addEventListener('click',()=>{let csv='Rank,Branch,Points,Gold,Silver,Bronze\n'+totals().map((x,i)=>`${i+1},${x.branch},${x.points},${x.medals.gold},${x.medals.silver},${x.medals.bronze}`).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='championship-report.csv';a.click()});el('#archive')?.addEventListener('click',()=>{let old=JSON.parse(localStorage.getItem(KEY+'-archive')||'[]');old.push({season:state.settings.season,archivedAt:new Date().toISOString(),state});localStorage.setItem(KEY+'-archive',JSON.stringify(old));toast('Season archived with history')});el('#addAnnouncement')?.addEventListener('click',()=>{let title=prompt('Announcement title');if(!title)return;let body=prompt('Announcement text')||'';write(()=>supabase.from('announcements').insert({title,body,season_id:state.season}))})}
 document.addEventListener('click',event=>{const close=event.target.closest('[data-close]');if(close){const layer=close.closest('.modal,.projector');if(layer)layer.remove()}});
 document.addEventListener('click',event=>{
+  if(!accountId&&!guest){
+    if(event.target.closest('#adminLogin'))return showLogin(true);
+    if(event.target.closest('#backLogin'))return showLogin();
+    if(event.target.closest('#guest')){
+      guest=true;
+      page='dashboard';
+      render();
+      if(supabase)refresh();
+    }
+    return;
+  }
+  if(guest&&event.target.closest('#admin')){
+    guest=false;
+    version++;
+    ready=false;
+    page='dashboard';
+    state=structuredClone(defaultState);
+    filters={sport:'',gender:''};
+    render();
+    return;
+  }
   if(event.target.closest('#admin')&&accountId){
     return supabase.auth.signOut({scope:'local'}).then(({error})=>{if(error)toast(error.message)});
   }
@@ -223,17 +244,28 @@ async function write(request,results=false){
   }catch(err){toast(err.message?.includes('event_end_date')?'Run optional-players.sql in Supabase to enable date ranges.':err.message==='Missing player'?'Apply optional-players.sql in Supabase to save without players.':err.message||'Unable to save')}
   finally{busy=false}
 }
-function showLogin(){
-  if(el('#login'))return;
+function showLogin(credentials=false){
+  if(!credentials){
+    el('#app').innerHTML=`<main class="login-page">
+      <section class="modalbox" id="login">
+        ${collegeLogo()}<div class="eyebrow">The Championship</div>
+        <h2>Inter-Branch Sports Portal</h2>
+        <button class="btn primary" id="adminLogin">Continue as Admin</button>
+        <button class="btn" id="guest">Continue as Guest</button>
+        <p class="muted">Guests can view standings, events and results without signing in.</p>
+      </section></main>`;
+    return;
+  }
   el('#app').innerHTML=`<main class="login-page">
     <form class="modalbox" id="login" novalidate>
       ${collegeLogo()}<div class="eyebrow">The Championship</div>
       <h2 id="loginTitle">Sign in</h2>
-      <p class="muted">Use your portal account. Your assigned role opens the admin or student dashboard.</p>
+      <p class="muted">Sign in with your portal account. Only administrators can make changes.</p>
       <label class="field">Email<input type="email" autocomplete="username" name="email" required></label>
       <label class="field">Password<input type="password" autocomplete="current-password" name="password" required></label>
       <p role="alert" style="color:var(--red)"></p>
       <button type="submit" class="btn primary">Sign in</button>
+      <button class="btn" type="button" id="backLogin">Back</button>
     </form></main>`;
   el('#login input')?.focus();
 }
@@ -271,6 +303,7 @@ function applySession(event,session){
     const nextId=session?.user?.id??null;
     const nextAdmin=Boolean(nextId)&&session.user.app_metadata?.role==='admin';
     if(event!=='INITIAL_SESSION'&&nextId===accountId&&nextAdmin===admin)return;
+    guest=false;
     accountId=nextId;
     admin=nextAdmin;
     page='dashboard';
@@ -284,6 +317,6 @@ function applySession(event,session){
 }
 if(supabase){
   supabase.auth.onAuthStateChange(applySession);
-  setInterval(()=>{if(accountId&&!admin&&!el('.modal,.projector'))refresh()},30000);
+  setInterval(()=>{if((accountId||guest)&&!admin&&!el('.modal,.projector'))refresh()},30000);
 }else{statusText='Supabase configuration missing';render()}
 
