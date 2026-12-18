@@ -1,0 +1,30 @@
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const handlers={},root={},removed=[]
+const context=vm.createContext({structuredClone,setTimeout:()=>{},supabase:null,
+  FormData:class{constructor(form){this.form=form}get(k){return this.form[k]||''}},
+  document:{querySelector:k=>k==='#app'?root:null,querySelectorAll:k=>k.includes('#addEvent')?[{remove:()=>removed.push(k)}]:[],
+    addEventListener:(name,fn)=>handlers[name]=fn}})
+const run=src=>vm.runInContext(src,context)
+run(readFileSync('app.js','utf8').split('\n').slice(4).join('\n'))
+assert.ok(removed.length)
+run("ready=true;state.events=[{id:'1'},{id:'2',gender:'Men',type:'Team'}];let calls=[];write=fn=>{if(admin)fn()};supabase={rpc:(name,args)=>calls.push(args)}")
+function submit(branch){
+  handlers.submit({preventDefault(){},target:{id:'resultForm',dataset:{eventId:'2'},p1:branch,players:'A | '+branch+' | Men\nB | '+branch+' | Men'}})
+}
+submit('AIML')
+assert.equal(run('calls.length'),0)
+run('admin=true')
+submit('AIML')
+submit('ECE')
+assert.equal(run('calls[0].eid'),'2')
+assert.equal(run('calls[1].places[0]'),'ECE')
+assert.equal(run('calls[0].roster.length'),2)
+run("state.results=['AIML','CSE','ECE'].map(b=>({places:[b],players:calls[0].roster.map(p=>({...p,branch:b}))}));state.adjustments=[{branch:'AIML',points:5},{branch:'CSE',points:-3}]")
+assert.equal(run("totals().map(x=>x.branch+x.points).join()"),'AIML35,ECE30,CSE27,AIDS0,Mech0,MBA0')
+assert.equal(run('totals()[0].medals.gold'),2)
+run("state.results[0].places=['MBA']")
+assert.equal(run("totals().find(x=>x.branch==='AIML').points"),5)
+run('state.results.shift()')
+assert.equal(run("totals().find(x=>x.branch==='MBA').points"),0)
