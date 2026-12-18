@@ -5,8 +5,14 @@ export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, s
 const BRANCHES=['AIML','AIDS','CSE','ECE','Mech','MBA'];const SPORTS=['Volleyball','Throwball','Badminton','Basketball','Cricket','Athletics','Football','Other'];const KEY='championship-v1';const defaultState={settings:{title:'THE CHAMPIONSHIP',college:'Inter-Branch Sports Portal',season:'2025–26',points:{1:30,2:20,3:15,4:10}},events:[],results:[],adjustments:[],announcements:[],activity:[],season:'current'};let state=structuredClone(defaultState),admin=false,ready=false,busy=false;let page='dashboard';let filters={sport:'',gender:''};
 function toast(s){let e=document.querySelector('#toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2400)}function totals(){let t=Object.fromEntries(BRANCHES.map(b=>[b,{branch:b,points:0,placements:[0,0,0,0],medals:{gold:0,silver:0,bronze:0},bonus:0,penalty:0}]));state.results.forEach(r=>{r.places.forEach((b,i)=>{if(b&&t[b]){t[b].points+=state.settings.points[i+1]||[30,20,15,10][i];t[b].placements[i]++}});(r.players||[]).forEach(p=>{if(t[p.branch]&&p.medal)t[p.branch].medals[p.medal]++})});state.adjustments.forEach(a=>{if(t[a.branch]){t[a.branch].points+=Number(a.points);if(a.points>=0)t[a.branch].bonus+=Number(a.points);else t[a.branch].penalty+=Math.abs(Number(a.points))}});return Object.values(t).sort((a,b)=>b.points-a.points||BRANCHES.indexOf(a.branch)-BRANCHES.indexOf(b.branch))}function el(s){return document.querySelector(s)}
 function nav(){return `<aside class="side"><div class="brand">THE CHAMPIONSHIP<span>${state.settings.season}</span></div><nav class="nav">${[['dashboard','⌂ Dashboard'],['events','▣ Events'],['results','◈ Results'],['race','↗ Championship Race'],['champions','♛ Overall Champions'],['branches','◉ Branch Statistics'],['activity','◷ Activity Log'],['announcements','✦ Announcements'],['settings','⚙ Settings']].map(x=>`<button class="${page===x[0]?'active':''}" data-page="${x[0]}">${x[1]}</button>`).join('')}</nav></aside>`}
-function layout(content){return `<div class="shell">${nav()}<main class="main"><header class="top"><div><div class="eyebrow">${state.settings.college} · Season ${state.settings.season}</div><h1 class="h1">${pageTitle()}</h1></div><div class="actions"><button class="btn" id="projector">FULL SCREEN DISPLAY</button><button class="btn primary" id="admin">${admin?'Sign out':'Admin login'}</button></div></header>${ready?'':'<p role="status">'+statusText+'</p>'}${content}</main></div>`}function pageTitle(){return ({dashboard:'WHO IS LEADING THE CHAMPIONSHIP RIGHT NOW?',events:'Event Management',results:'Sports-wise Results',race:'Championship Race',champions:'Overall Champions',branches:'Branch Statistics',activity:'Activity Log',announcements:'Announcements',settings:'Settings'})[page]}
-function dashboard(){let t=totals(),leader=t[0],events=state.events.filter(e=>e.status==='Completed').length;return `<section class="grid cards"><div class="card leader"><div><div class="eyebrow">CURRENT OVERALL LEADER</div><div class="metric">${leader.branch}</div><div class="muted">${leader.points} points · ${leader.points-(t[1]?.points||0)} point lead</div></div><div class="trophy">🏆</div></div><div class="card"><div class="label">Completed events</div><div class="metric">${events}</div></div><div class="card"><div class="label">Total medals</div><div class="metric">${t.reduce((n,x)=>n+x.medals.gold+x.medals.silver+x.medals.bronze,0)}</div></div></section><div class="card table-card" style="margin-top:16px"><div class="top"><div><div class="eyebrow">Combined leaderboard</div><div class="muted">Men, Women and Mixed events contribute to one championship total.</div></div><div class="muted">Updated ${new Date().toLocaleString()}</div></div>${leaderboard(t)}</div>`}function leaderboard(t){return `<table class="table"><thead><tr><th>#</th><th>Branch</th><th>Points</th><th>Progress</th><th>Gold</th><th>Silver</th><th>Bronze</th></tr></thead><tbody>${t.map((x,i)=>`<tr><td class="rank ${i<3?['gold','silver','bronze'][i]:''}">${i+1}</td><td><b>${x.branch}</b></td><td><b>${x.points}</b></td><td><div class="bar"><i style="width:${Math.max(0,x.points/(t[0]?.points||1)*100)}%"></i></div></td><td>${x.medals.gold}</td><td>${x.medals.silver}</td><td>${x.medals.bronze}</td></tr>`).join('')}</tbody></table>`}
+let accountId=null;
+function layout(content){return `<div class="shell">${nav()}<main class="main"><header class="top"><div><div class="eyebrow">${admin?"Admin dashboard":accountId?"Student dashboard · Read only":"Public dashboard"} · ${state.settings.college} · Season ${state.settings.season}</div><h1 class="h1">${pageTitle()}</h1></div><div class="actions"><button class="btn" id="projector">FULL SCREEN DISPLAY</button><button class="btn primary" id="admin">${accountId?'Sign out':'Sign in'}</button></div></header>${ready?'':'<p role="status">'+statusText+'</p>'}${content}</main></div>`}function pageTitle(){return ({dashboard:'WHO IS LEADING THE CHAMPIONSHIP RIGHT NOW?',events:admin?'Event Management':'Events',results:'Sports-wise Results',race:'Championship Race',champions:'Overall Champions',branches:'Branch Statistics',activity:'Activity Log',announcements:'Announcements',settings:'Settings'})[page]}
+function dashboardActions(){
+  if(!accountId)return '';
+  const links=admin?[['events','Manage events & results'],['announcements','Announcements'],['settings','Settings']]:[['events','View events'],['results','View results'],['branches','Branch statistics']];
+  return '<div class="actions" style="margin-bottom:16px">'+links.map(([target,label])=>'<button class="btn" data-page="'+target+'">'+label+'</button>').join('')+'</div>';
+}
+function dashboard(){let t=totals(),leader=t[0],events=state.events.filter(e=>e.status==='Completed').length;return `${dashboardActions()}<section class="grid cards"><div class="card leader"><div><div class="eyebrow">CURRENT OVERALL LEADER</div><div class="metric">${leader.branch}</div><div class="muted">${leader.points} points · ${leader.points-(t[1]?.points||0)} point lead</div></div><div class="trophy">🏆</div></div><div class="card"><div class="label">Completed events</div><div class="metric">${events}</div></div><div class="card"><div class="label">Total medals</div><div class="metric">${t.reduce((n,x)=>n+x.medals.gold+x.medals.silver+x.medals.bronze,0)}</div></div></section><div class="card table-card" style="margin-top:16px"><div class="top"><div><div class="eyebrow">Combined leaderboard</div><div class="muted">Men, Women and Mixed events contribute to one championship total.</div></div><div class="muted">Updated ${new Date().toLocaleString()}</div></div>${leaderboard(t)}</div>`}function leaderboard(t){return `<table class="table"><thead><tr><th>#</th><th>Branch</th><th>Points</th><th>Progress</th><th>Gold</th><th>Silver</th><th>Bronze</th></tr></thead><tbody>${t.map((x,i)=>`<tr><td class="rank ${i<3?['gold','silver','bronze'][i]:''}">${i+1}</td><td><b>${x.branch}</b></td><td><b>${x.points}</b></td><td><div class="bar"><i style="width:${Math.max(0,x.points/(t[0]?.points||1)*100)}%"></i></div></td><td>${x.medals.gold}</td><td>${x.medals.silver}</td><td>${x.medals.bronze}</td></tr>`).join('')}</tbody></table>`}
 function events(){return `<div class="actions"><button class="btn primary" id="addEvent">+ Add event</button></div><div class="card table-card" style="margin-top:16px"><table class="table"><thead><tr><th>Event</th><th>Sport</th><th>Date</th><th>Type</th><th>Gender</th><th>Status</th><th></th></tr></thead><tbody>${state.events.length?state.events.map(e=>`<tr><td><b>${e.name}</b><div class="muted">${e.description||''}</div></td><td>${e.sport}</td><td>${e.date}</td><td>${e.type}</td><td>${e.gender}</td><td><span class="badge ${e.status==='Completed'?'done':''}">${e.status}</span></td><td><button class="btn" data-result="${e.id}">Enter Results</button> <button class="btn danger" data-delete-event="${e.id}">Delete</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">No events yet. Add the first championship event.</td></tr>`}</tbody></table></div>`}
 function modal(type,id){let e=state.events.find(x=>x.id===id);if(type==='event')return `<div class="modal"><form class="modalbox" id="eventForm"><div class="top"><h2>Add event</h2><button type="button" class="btn" data-close>×</button></div><div class="formgrid"><div class="field"><label>Event name</label><input name="name" required></div><div class="field"><label>Sport</label><select name="sport">${SPORTS.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="field"><label>Date</label><input name="date" type="date" required></div><div class="field"><label>Type</label><select name="type"><option>Individual</option><option>Team</option></select></div><div class="field"><label>Gender</label><select name="gender"><option>Men</option><option>Women</option><option>Mixed</option></select></div><div class="field"><label>Status</label><select name="status"><option>Upcoming</option><option>Ongoing</option><option>Completed</option></select></div><div class="field span2"><label>Description</label><textarea name="description"></textarea></div></div><button class="btn primary">Save event</button></form></div>`;return `<div class="modal"><form class="modalbox" id="resultForm" data-event-id="${id}"><div class="top"><h2>Enter results · ${e.name}</h2><button type="button" class="btn" data-close>×</button></div><p class="muted">Select each branch once. Points are awarded automatically.</p><div class="formgrid">${[1,2,3,4].map(i=>`<div class="field"><label>${i===1?'🥇':i===2?'🥈':i===3?'🥉':'4th'} place (${state.settings.points[i]} pts)</label><select name="p${i}" ${i===1?"required":""}><option value="">Select branch</option>${BRANCHES.map(b=>`<option>${b}</option>`).join('')}</select></div>`).join('')}<div class="field span2"><label>Players (one per line: name | branch | gender)</label><textarea name="players" required placeholder="Name | Branch | Men or Women"></textarea></div></div><button class="btn primary">Save results</button></form></div>`}
 function results(){return `<div class="actions"><button class="btn primary" id="chooseEvent">Enter Results</button></div><div class="filters"><select id="sportFilter"><option value="">All sports</option>${SPORTS.map(x=>`<option ${filters.sport===x?'selected':''}>${x}</option>`).join('')}</select><select id="genderFilter"><option value="">All genders</option><option ${filters.gender==='Men'?'selected':''}>Men</option><option ${filters.gender==='Women'?'selected':''}>Women</option><option ${filters.gender==='Mixed'?'selected':''}>Mixed</option></select></div><div class="card table-card"><table class="table"><thead><tr><th>Event</th><th>Sport</th><th>Gender</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th></tr></thead><tbody>${state.results.filter(r=>{let e=state.events.find(x=>x.id===r.eventId);return e&&(!filters.sport||e.sport===filters.sport)&&(!filters.gender||e.gender===filters.gender)}).map(r=>{let e=state.events.find(x=>x.id===r.eventId);return `<tr><td>${e.name}</td><td>${e.sport}</td><td>${e.gender}</td>${r.places.map(x=>`<td>${x||'—'}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="7" class="empty">No results match these filters.</td></tr>`}</tbody></table></div>`}
@@ -126,12 +132,14 @@ async function write(request,results=false){
 }
 function login(){
   if(!supabase)return toast('Supabase configuration missing');
-  if(admin)return supabase.auth.signOut({scope:'local'}).then(({error})=>{if(error)toast(error.message)});
+  if(accountId)return supabase.auth.signOut({scope:'local'}).then(({error})=>{if(error)toast(error.message)});
   if(el('#login'))return;
   document.body.insertAdjacentHTML('beforeend',`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <form class="modalbox" id="login" novalidate>
       <button class="btn close" type="button" data-close>Close</button>
-      <h2 id="loginTitle">Admin login</h2>
+      <div class="eyebrow">The Championship</div>
+      <h2 id="loginTitle">Sign in</h2>
+      <p class="muted">Use your portal account. Your assigned role opens the admin or student dashboard.</p>
       <label class="field">Email<input type="email" autocomplete="username" name="email" required></label>
       <label class="field">Password<input type="password" autocomplete="current-password" name="password" required></label>
       <p role="alert" style="color:var(--red)"></p>
@@ -145,7 +153,7 @@ async function signIn(form){
   if(button.disabled)return;
   const email=form.elements.email.value.trim();
   const password=form.elements.password.value;
-  if(!email||!form.elements.email.validity.valid)return message.textContent='Enter a valid admin email.';
+  if(!email||!form.elements.email.validity.valid)return message.textContent='Enter a valid email.';
   if(!password)return message.textContent='Enter your password.';
   message.textContent='';
   button.disabled=true;
@@ -158,14 +166,8 @@ async function signIn(form){
         : error.message;
       return;
     }
-    if(data.user?.app_metadata?.role!=='admin'){
-      message.textContent='Email and password accepted. Your account has student access only. An administrator must assign the admin role.';
-      form.elements.password.value='';
-      await supabase.auth.signOut({scope:'local'});
-      return;
-    }
-    form.closest('.modal').remove();
-    toast('Signed in as administrator');
+    form.closest('.modal')?.remove();
+    toast(data.user.app_metadata?.role==='admin'?'Signed in as administrator':'Signed in as student');
   }catch{
     message.textContent='Unable to reach Supabase. Check your connection and try again.';
   }finally{
@@ -174,13 +176,19 @@ async function signIn(form){
   }
 }
 render();
-if(supabase){
-  supabase.auth.onAuthStateChange((event,session)=>{
-    admin=session?.user?.app_metadata?.role==='admin';
-    if(!admin)page='dashboard';
+function applySession(event,session){
+    const nextId=session?.user?.id??null;
+    const nextAdmin=Boolean(nextId)&&session.user.app_metadata?.role==='admin';
+    if(event!=='INITIAL_SESSION'&&nextId===accountId&&nextAdmin===admin)return;
+    accountId=nextId;
+    admin=nextAdmin;
+    page='dashboard';
+    if(accountId)el('#login')?.closest('.modal')?.remove();
     render();
     setTimeout(refresh,0);
-  });
+}
+if(supabase){
+  supabase.auth.onAuthStateChange(applySession);
   setInterval(()=>{if(!admin&&!el('.modal,.projector'))refresh()},30000);
 }else{statusText='Supabase configuration missing';render()}
 

@@ -40,11 +40,25 @@ run("supabase.auth={signInWithPassword:async()=>({error:{code:'invalid_credentia
 await run('signIn(form)')
 assert.match(message.textContent,/incorrect/)
 assert.equal(button.disabled,false)
-run("supabase.auth={signInWithPassword:async()=>({data:{user:{app_metadata:{}}}}),signOut:async()=>{}}")
-await run('signIn(form)')
-assert.match(message.textContent,/student access/)
-assert.equal(closed,false)
-context.form.elements.password.value='test'
-run("toast=()=>{};supabase.auth.signInWithPassword=async()=>({data:{user:{app_metadata:{role:'admin'}}}})")
+run(`toast=()=>{};
+  const user={id:'1',app_metadata:{role:'student'},user_metadata:{role:'admin'}};
+  supabase.auth.signInWithPassword=async()=>{
+    applySession('SIGNED_IN',{user});
+    return {data:{user}}
+  }`)
 await run('signIn(form)')
 assert.equal(closed,true)
+assert.equal(message.textContent,'')
+assert.match(root.innerHTML,/Student dashboard.*View results/)
+assert.equal(run('admin'),false)
+closed=false
+run("user.app_metadata.role='admin'")
+await run('signIn(form)')
+assert.equal(closed,true)
+assert.match(root.innerHTML,/Admin dashboard.*Manage events/)
+assert.equal(run('admin'),true)
+run("page='settings';user.app_metadata={};applySession('TOKEN_REFRESHED',{user})")
+assert.equal(run('admin'),false)
+assert.match(root.innerHTML,/Student dashboard/)
+run("applySession('SIGNED_OUT',null)")
+assert.match(root.innerHTML,/Public dashboard.*Sign in/)
