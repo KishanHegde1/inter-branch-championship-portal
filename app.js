@@ -127,14 +127,50 @@ async function write(request,results=false){
 function login(){
   if(!supabase)return toast('Supabase configuration missing');
   if(admin)return supabase.auth.signOut({scope:'local'}).then(({error})=>{if(error)toast(error.message)});
-  el('#app').insertAdjacentHTML('beforeend','<div class="modal"><form class="modalbox" id="login"><button class="btn close" type="button" data-close>Close</button><h2>Admin login</h2><label class="field">Email<input type="email" name="email" required></label><label class="field">Password<input type="password" name="password" required></label><button class="btn primary">Sign in</button></form></div>');
+  if(el('#login'))return;
+  document.body.insertAdjacentHTML('beforeend',`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form class="modalbox" id="login" novalidate>
+      <button class="btn close" type="button" data-close>Close</button>
+      <h2 id="loginTitle">Admin login</h2>
+      <label class="field">Email<input type="email" autocomplete="username" name="email" required></label>
+      <label class="field">Password<input type="password" autocomplete="current-password" name="password" required></label>
+      <p role="alert" style="color:var(--red)"></p>
+      <button type="submit" class="btn primary">Sign in</button>
+    </form></div>`);
+  el('#login input').focus();
 }
 async function signIn(form){
-  const {data,error}=await supabase.auth.signInWithPassword(Object.fromEntries(new FormData(form)));
-  if(error)return toast(error.message);
-  if(data.user.app_metadata.role!=='admin'){
-    await supabase.auth.signOut({scope:'local'});
-    toast('This account has view-only access.');
+  const button=form.querySelector('[type=submit]');
+  const message=form.querySelector('[role=alert]');
+  if(button.disabled)return;
+  const email=form.elements.email.value.trim();
+  const password=form.elements.password.value;
+  if(!email||!form.elements.email.validity.valid)return message.textContent='Enter a valid admin email.';
+  if(!password)return message.textContent='Enter your password.';
+  message.textContent='';
+  button.disabled=true;
+  button.textContent='Signing in…';
+  try{
+    const {data,error}=await supabase.auth.signInWithPassword({email,password});
+    if(error){
+      message.textContent=error.code==='invalid_credentials'
+        ? 'Email or password incorrect. Use your portal account created in Supabase Authentication.'
+        : error.message;
+      return;
+    }
+    if(data.user?.app_metadata?.role!=='admin'){
+      message.textContent='Email and password accepted. Your account has student access only. An administrator must assign the admin role.';
+      form.elements.password.value='';
+      await supabase.auth.signOut({scope:'local'});
+      return;
+    }
+    form.closest('.modal').remove();
+    toast('Signed in as administrator');
+  }catch{
+    message.textContent='Unable to reach Supabase. Check your connection and try again.';
+  }finally{
+    button.disabled=false;
+    button.textContent='Sign in';
   }
 }
 render();

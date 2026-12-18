@@ -28,3 +28,23 @@ run("state.results[0].places=['MBA']")
 assert.equal(run("totals().find(x=>x.branch==='AIML').points"),5)
 run('state.results.shift()')
 assert.equal(run("totals().find(x=>x.branch==='MBA').points"),0)
+
+const button={},message={}
+let closed=false
+context.form={
+  elements:{email:{value:'admin@example.org',validity:{valid:true}},password:{value:'test'}},
+  querySelector:q=>q==='[type=submit]'?button:message,
+  closest:()=>({remove(){closed=true}})
+}
+run("supabase.auth={signInWithPassword:async()=>({error:{code:'invalid_credentials'}})}")
+await run('signIn(form)')
+assert.match(message.textContent,/incorrect/)
+assert.equal(button.disabled,false)
+run("supabase.auth={signInWithPassword:async()=>({data:{user:{app_metadata:{}}}}),signOut:async()=>{}}")
+await run('signIn(form)')
+assert.match(message.textContent,/student access/)
+assert.equal(closed,false)
+context.form.elements.password.value='test'
+run("toast=()=>{};supabase.auth.signInWithPassword=async()=>({data:{user:{app_metadata:{role:'admin'}}}})")
+await run('signIn(form)')
+assert.equal(closed,true)
