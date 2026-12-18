@@ -25,24 +25,8 @@ function nav(){
   const icon=path=>`<span class="orb"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg></span>`;
   const buttons=destinations.filter(([id])=>id!=='settings'||(admin&&ready)).map(([id,label,path])=>
     `<button class="${page===id?'active':''}" data-page="${id}" ${page===id?'aria-current="page"':''}>${icon(path)}${label}</button>`);
-  const secondary=!destinations.slice(0,4).some(([id])=>id===page);
-  return `<nav class="nav" aria-label="Main navigation">
-    ${buttons.slice(0,4).join('')}
-    <button id="moreNav" class="${secondary?'active':''}" aria-expanded="false" aria-controls="extraNav">${icon('M5 12h1 M11.5 12h1 M18 12h1')}More</button>
-    <div id="extraNav">${buttons.slice(4).join('')}</div>
-  </nav>`;
+  return `<nav class="nav" aria-label="Main navigation">${buttons.join("")}</nav>`;
 }
-document.addEventListener('click',event=>{
-  const more=el('#moreNav');
-  if(more)more.setAttribute('aria-expanded',String(Boolean(event.target.closest('#moreNav'))&&more.getAttribute('aria-expanded')!=='true'));
-});
-document.addEventListener('keydown',event=>{
-  const more=el('#moreNav');
-  if(event.key==='Escape'&&more?.getAttribute('aria-expanded')==='true'){
-    more.setAttribute('aria-expanded','false');
-    more.focus();
-  }
-});
 let accountId=null, checkingSession=Boolean(supabase);
 function collegeLogo(){
   return '<div class="college-seal"><img src="/smvitm.jpg" width="554" height="554" alt="SMVITM"></div>';
