@@ -33,3 +33,4 @@
  .top{margin-bottom:16px}
  .formgrid{grid-template-columns:minmax(0,1fr)}
 }
+#customSportField:not(.hidden){display:grid;gap:6px;margin-top:6px}
